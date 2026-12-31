@@ -1,0 +1,8 @@
+[package]
+name = "wingfx"
+version.workspace = true
+edition.workspace = true
+[dependencies]
+windows = { workspace = true, features = ["ApplicationModel_DataTransfer", "Storage", "Storage_Streams", "Media_Ocr", "Graphics_Imaging", "Foundation", "Foundation_Collections"] }
+windows-collections = "0.3"
+windows-numerics = "0.3"
