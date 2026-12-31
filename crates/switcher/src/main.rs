@@ -18,10 +18,10 @@ use wingfx::win::*;
 use wingfx::*;
 
 const TITLE: f32 = 44.0;
-const SIZE: (f32, f32) = (960.0, 668.0);
+const SIZE: (f32, f32) = (960.0, 712.0);
 /// Левая колонка с кольцом и список справа.
 const SIDE: f32 = 304.0;
-const ROW: f32 = 60.0; const GAP: f32 = 6.0; const MORE: f32 = 126.0;
+const ROW: f32 = 58.0; const GAP: f32 = 5.0; const MORE: f32 = 126.0;
 const BG: u32 = 0xFF17120F; const PLATE: u32 = 0xFF231C17; const LIFT: u32 = 0xFF2C231D; const GROOVE: u32 = 0xFF110D0B; const TXT: u32 = 0xFFF7EEE6; const DIM: u32 = 0xFFAE9E91; const FAINT: u32 = 0xFF75675C;
 const RUST: u32 = 0xFFDB5A24; const RUST2: u32 = 0xFFFF9253; const STEEL: u32 = 0xFF46657F; const STEEL2: u32 = 0xFF7FA3C0; const EDGE: u32 = 0x16FFE8D8; const RED: u32 = 0xFFFF9C86;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)] enum Act { Side(usize, bool), All(bool), Try(usize), Row(usize), Choose(usize), Sheet, Check, Close, Pick(usize), Install, Block }
@@ -187,15 +187,15 @@ impl App {
             g.round(c, 14.0, mix(PLATE, LIFT, h.max(o)));
             g.stroke(c, 14.0, mix(EDGE, 0x30FFB48A, o), g.px1());
             // Значок теплеет вместе с пластиной.
-            let b = r(c.x + 12.0, c.y + 11.0, 38.0, 38.0);
+            let b = r(c.x + 12.0, c.y + 10.0, 38.0, 38.0);
             g.grad(b, 11.0, (b.x, b.y), (b.right(), b.bottom()), &[(0.0, mix(0xFF56799A, 0xFFF58245, k)), (1.0, mix(0xFF34506A, 0xFFB9410F, k))]);
             g.glyph(m.glyph, b, 18.0, 0xFFFFFFFF);
-            let s = r(c.right() - 200.0, c.y + 11.0, 188.0, 38.0); let tw = s.x - c.x - 62.0 - 34.0;
-            g.text(m.name, r(c.x + 62.0, c.y + 9.0, tw, 22.0), ui(15.0).w(600), Al::L, TXT);
+            let s = r(c.right() - 200.0, c.y + 10.0, 188.0, 38.0); let tw = s.x - c.x - 62.0 - 34.0;
+            g.text(m.name, r(c.x + 62.0, c.y + 8.0, tw, 22.0), ui(15.0).w(600), Al::L, TXT);
             let wait = self.st[i] == State::Rust && !self.def[i];
             let (hint, hc) = match &self.st[i] { State::Other(s) => (format!("Уже заменён: {s}"), DIM), State::Broken => ("Не работает, включите заново".into(), RED), _ if wait && m.kind == Kind::Files => ("Осталось выбрать программой по умолчанию".into(), RUST2), _ => (m.hint.into(), DIM) };
-            g.text(&hint, r(c.x + 62.0, c.y + 30.0, tw, 20.0), ui(12.0), Al::L, hc);
-            let v = r(s.x - 32.0, c.y + 18.0, 24.0, 24.0);
+            g.text(&hint, r(c.x + 62.0, c.y + 29.0, tw, 20.0), ui(12.0), Al::L, hc);
+            let v = r(s.x - 32.0, c.y + 17.0, 24.0, 24.0);
             g.rotate(180.0 * self.open[i].x, v.x + 12.0, v.y + 12.0); g.glyph(0xE70D, v, 11.0, mix(FAINT, TXT, h.max(o))); g.unrotate();
             self.slider(g, i, s);
             if o > 0.02 {

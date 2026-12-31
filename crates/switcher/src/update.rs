@@ -178,11 +178,11 @@ mod tests {
     }
     #[test] fn only_what_is_on_and_older() {
         let p = Place::sandbox("U", &std::env::temp_dir().join("rustwin-test-U")); let _ = std::fs::remove_dir_all(p.home.parent().unwrap());
-        let m = &MODS[5]; let v = ver(m.data).unwrap(); let up = |e: &str, d: u16| Entry { exe: e.into(), ver: [v[0], v[1], v[2] + d], size: 5, sha: "0".repeat(64), news: "x".into() };
-        assert!(plan(&p, &[up(m.exe, 1), up(MODS[6].exe, 1)]).is_empty());
+        let m = &MODS[6]; let v = ver(m.data).unwrap(); let up = |e: &str, d: u16| Entry { exe: e.into(), ver: [v[0], v[1], v[2] + d], size: 5, sha: "0".repeat(64), news: "x".into() };
+        assert!(plan(&p, &[up(m.exe, 1), up(MODS[7].exe, 1)]).is_empty());
         p.apply(m).unwrap(); assert!(plan(&p, &[up(m.exe, 0)]).is_empty());
-        let r = plan(&p, &[up(m.exe, 1), up(MODS[6].exe, 1), Entry { ver: [99, 0, 0], ..up(SELF, 0) }]);
-        assert_eq!(r.iter().map(|i| (i.idx, i.to)).collect::<Vec<_>>(), [(Some(5), [v[0], v[1], v[2] + 1]), (None, [99, 0, 0])]);
+        let r = plan(&p, &[up(m.exe, 1), up(MODS[7].exe, 1), Entry { ver: [99, 0, 0], ..up(SELF, 0) }]);
+        assert_eq!(r.iter().map(|i| (i.idx, i.to)).collect::<Vec<_>>(), [(Some(6), [v[0], v[1], v[2] + 1]), (None, [99, 0, 0])]);
         // Стоит совсем старая: хватит встроенной, скачивать нечего.
         p.write(m, b"MZ").unwrap(); let r = plan(&p, &[]); assert_eq!((r.len(), &r[0].src, r[0].to), (1, &Src::Built, v));
         p.revert(m).unwrap(); let _ = std::fs::remove_dir_all(p.home.parent().unwrap());

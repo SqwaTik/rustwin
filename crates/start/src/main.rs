@@ -5,7 +5,6 @@ mod apps;
 mod files;
 mod flyout;
 mod hook;
-mod icons;
 mod launch;
 mod panel;
 mod run;
@@ -19,7 +18,7 @@ use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use wingfx::win::{self, Frame, Opts};
-use wingfx::Theme;
+use wingfx::{icons, Theme};
 
 pub const MSG_START: u32 = WM_APP + 0x10;
 pub const MSG_SEARCH: u32 = WM_APP + 0x11;

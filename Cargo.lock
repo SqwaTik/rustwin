@@ -3,8 +3,18 @@
 version = 4
 
 [[package]]
+name = "bar"
+version = "1.1.0"
+dependencies = [
+ "windows",
+ "windows-core",
+ "wingfx",
+ "winresource",
+]
+
+[[package]]
 name = "clip"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "windows",
  "windows-numerics",
@@ -14,7 +24,7 @@ dependencies = [
 
 [[package]]
 name = "explorer"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "windows",
  "windows-core",
@@ -24,7 +34,7 @@ dependencies = [
 
 [[package]]
 name = "notepad"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "windows",
  "windows-numerics",
@@ -34,7 +44,7 @@ dependencies = [
 
 [[package]]
 name = "photos"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "windows",
  "windows-collections",
@@ -63,7 +73,7 @@ dependencies = [
 
 [[package]]
 name = "snip"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "windows",
  "windows-numerics",
@@ -73,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "start"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "windows",
  "wingfx",
@@ -82,7 +92,7 @@ dependencies = [
 
 [[package]]
 name = "switcher"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "windows",
  "wingfx",
@@ -102,7 +112,7 @@ dependencies = [
 
 [[package]]
 name = "taskmgr"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "windows",
  "wingfx",
@@ -233,7 +243,7 @@ dependencies = [
 
 [[package]]
 name = "wingfx"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "windows",
  "windows-collections",

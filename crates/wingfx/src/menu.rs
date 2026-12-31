@@ -5,14 +5,16 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-pub struct Mi { pub id: u32, pub text: String, pub on: bool, pub check: bool, pub radio: bool, pub def: bool, pub sub: Vec<Mi> }
-pub fn mi(id: u32, t: &str) -> Mi { Mi { id, text: t.into(), on: true, check: false, radio: false, def: false, sub: vec![] } }
+pub struct Mi { pub id: u32, pub text: String, pub on: bool, pub check: bool, pub radio: bool, pub def: bool, /// Значок слева (только в `fmenu`).
+    pub gl: u32, pub sub: Vec<Mi> }
+pub fn mi(id: u32, t: &str) -> Mi { Mi { id, text: t.into(), on: true, check: false, radio: false, def: false, gl: 0, sub: vec![] } }
 pub fn sep() -> Mi { mi(0, "") }
 pub fn sub(t: &str, v: Vec<Mi>) -> Mi { Mi { sub: v, ..mi(0, t) } }
 impl Mi {
     pub fn on(mut self, v: bool) -> Mi { self.on = v; self }
     pub fn check(mut self, v: bool) -> Mi { self.check = v; self }
     pub fn radio(mut self, v: bool) -> Mi { self.check = v; self.radio = true; self }
+    pub fn gl(mut self, v: u32) -> Mi { self.gl = v; self }
     pub fn bold(mut self) -> Mi { self.def = true; self }
 }
 unsafe fn build(v: &[Mi]) -> HMENU {

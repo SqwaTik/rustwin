@@ -21,6 +21,7 @@ macro_rules! exe { ($n:literal) => { include_bytes!(concat!("../../../dist/", $n
 pub const MODS: &[Mod] = &[
     Mod { name: "Диспетчер задач", hint: "Ctrl + Shift + Esc и меню кнопки «Пуск»", glyph: 0xE9D9, kind: Kind::Ifeo, target: "taskmgr.exe", exe: "RustTaskManager.exe", args: "", demo: "", ext: &[], data: exe!("RustTaskManager.exe") },
     Mod { name: "Пуск, поиск и «Выполнить»", hint: "Win, кнопка «Пуск», Win + S, Win + R", glyph: 0xE721, kind: Kind::Auto, target: "RustWinStart", exe: "RustStart.exe", args: "", demo: "/try", ext: &[], data: exe!("RustStart.exe") },
+    Mod { name: "Панель задач", hint: "Кнопки программ, значки у часов, часы", glyph: 0xE90E, kind: Kind::Auto, target: "RustWinBar", exe: "RustBar.exe", args: "/run", demo: "/try", ext: &[], data: exe!("RustBar.exe") },
     Mod { name: "Проводник", hint: "Папки, диски и Win + E", glyph: 0xEC50, kind: Kind::Shell, target: "RustWinExplorer", exe: "RustExplorer.exe", args: "", demo: "", ext: &[], data: exe!("RustExplorer.exe") },
     Mod { name: "Блокнот", hint: "Команда notepad и текстовые файлы", glyph: 0xE70B, kind: Kind::Ifeo, target: "notepad.exe", exe: "RustNotepad.exe", args: "", demo: "/new", ext: &[".txt", ".log", ".ini", ".md"], data: exe!("RustNotepad.exe") },
     Mod { name: "Фотографии", hint: "PNG, JPG, GIF, WebP, BMP и другие картинки", glyph: 0xEB9F, kind: Kind::Files, target: "RustWinPhotos", exe: "RustPhotos.exe", args: "", demo: "", ext: &[".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff"], data: exe!("RustPhotos.exe") },
@@ -260,7 +261,8 @@ impl Place {
                 if let Some(o) = own { drop_if_empty(o, &self.own); }
             }
         }
-        for e in ["exe", "old"] { let _ = std::fs::remove_file(self.file(m).with_extension(e)); }
+        // Сторож панели задач закрывается чуть позже самой панели, поэтому файл освобождается не сразу.
+        for e in ["exe", "old"] { let f = self.file(m).with_extension(e); for _ in 0..30 { if !f.exists() || std::fs::remove_file(&f).is_ok() || !self.live { break; } std::thread::sleep(std::time::Duration::from_millis(100)); } }
         let _ = std::fs::remove_dir(self.file(m).parent().unwrap());
         Ok(())
     }

@@ -4,7 +4,7 @@
 param([string[]]$Only, [switch]$AppsOnly)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$apps = [ordered]@{ taskmgr = 'RustTaskManager'; start = 'RustStart'; explorer = 'RustExplorer'; notepad = 'RustNotepad'; photos = 'RustPhotos'; snip = 'RustSnip'; clip = 'RustClip' }
+$apps = [ordered]@{ taskmgr = 'RustTaskManager'; start = 'RustStart'; explorer = 'RustExplorer'; notepad = 'RustNotepad'; photos = 'RustPhotos'; snip = 'RustSnip'; clip = 'RustClip'; bar = 'RustBar' }
 $cargo = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$HOME\.cargo" }
 $out = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$PSScriptRoot\target" }
 # Пути этого компьютера в программы не попадают.

@@ -47,7 +47,9 @@ pub struct Opts<'a> { pub class: &'a str, pub title: &'a str, pub size: (f32, f3
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Frame { Normal, Panel, Flyout,
     /// Окно поверх всего рабочего стола: без скругления и размытия.
-    Cover }
+    Cover,
+    /// Полоса у края экрана: поверх окон, без скругления, фокус не забирает.
+    Bar }
 
 struct State { app: RefCell<Box<dyn App>>, g: RefCell<Option<Gfx>>, cap: Cell<Option<Hit>>, down: Cell<Option<Hit>>, active: Cell<bool>, track: Cell<bool>, kind: Frame, resizable: bool, slide: Cell<Option<Slide>> }
 #[derive(Clone, Copy)]
@@ -62,7 +64,7 @@ pub fn scale(h: HWND) -> f32 { unsafe { GetDpiForWindow(h).max(96) as f32 / 96.0
 /// Тёмные системные меню и рамка окна.
 pub fn apply_theme(h: HWND, dark: bool) { theme_as(h, dark, Frame::Normal) }
 /// Размытый фон панелей и меню. Обычный DWMSBT_TRANSIENTWINDOW без фокуса становится ровным серым, а меню фокуса не получает никогда.
-unsafe fn acrylic(h: HWND, dark: bool) {
+unsafe fn acrylic(h: HWND, dark: bool, bar: bool) {
     #[repr(C)]
     struct Accent { state: u32, flags: u32, color: u32, anim: u32 }
     #[repr(C)]
@@ -70,7 +72,7 @@ unsafe fn acrylic(h: HWND, dark: bool) {
     unsafe {
         // Если прозрачность в Windows выключена, фон сплошной.
         let clear = Key::open(HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize").and_then(|k| k.u32("EnableTransparency")) != Some(0);
-        let c = if dark { 0x2C2C2C } else { 0xF6F6F6 };
+        let c = match (dark, bar) { (true, false) => 0x2C2C2C, (true, true) => 0x202020, (false, false) => 0xF6F6F6, _ => 0xF0F0F0 };
         let mut a = Accent { state: if clear { 4 } else { 1 }, flags: 0, color: c | if clear { 0xEC000000 } else { 0xFF000000 }, anim: 0 };
         let Ok(u) = LoadLibraryExW(windows::core::w!("user32.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) else { return };
         if let Some(f) = GetProcAddress(u, windows::core::s!("SetWindowCompositionAttribute")) {
@@ -85,8 +87,8 @@ fn theme_as(h: HWND, dark: bool, kind: Frame) {
         let _ = DwmSetWindowAttribute(h, DWMWA_USE_IMMERSIVE_DARK_MODE, &v as *const _ as _, 4);
         let back = if kind == Frame::Normal { DWMSBT_MAINWINDOW } else { DWMSBT_NONE };
         let _ = DwmSetWindowAttribute(h, DWMWA_SYSTEMBACKDROP_TYPE, &back as *const _ as _, 4);
-        if kind == Frame::Cover { let _ = DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, &DWMWCP_DONOTROUND as *const _ as _, 4); let _ = DwmSetWindowAttribute(h, DWMWA_TRANSITIONS_FORCEDISABLED, &BOOL(1) as *const _ as _, 4); }
-        else if kind != Frame::Normal { let _ = DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, &DWMWCP_ROUND as *const _ as _, 4); acrylic(h, dark); }
+        if kind == Frame::Cover || kind == Frame::Bar { let _ = DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, &DWMWCP_DONOTROUND as *const _ as _, 4); let _ = DwmSetWindowAttribute(h, DWMWA_TRANSITIONS_FORCEDISABLED, &BOOL(1) as *const _ as _, 4); if kind == Frame::Bar { acrylic(h, dark, true); } }
+        else if kind != Frame::Normal { let _ = DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, &DWMWCP_ROUND as *const _ as _, 4); acrylic(h, dark, false); }
         if let Ok(ux) = LoadLibraryExW(windows::core::w!("uxtheme.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) {
             if let Some(f) = GetProcAddress(ux, windows::core::PCSTR(135 as _)) {
                 let f: extern "system" fn(i32) -> i32 = std::mem::transmute(f);
@@ -134,7 +136,7 @@ pub fn create(o: Opts, make: impl FnOnce(HWND) -> Box<dyn App>) -> (HWND, SHOW_W
         if !o.resizable { style &= !(WS_THICKFRAME | WS_MAXIMIZEBOX); }
         let mut ex = WS_EX_NOREDIRECTIONBITMAP;
         if o.kind != Frame::Normal { style = WS_POPUP; ex |= WS_EX_TOOLWINDOW | WS_EX_TOPMOST; }
-        if o.kind == Frame::Flyout { ex |= WS_EX_NOACTIVATE; }
+        if matches!(o.kind, Frame::Flyout | Frame::Bar) { ex |= WS_EX_NOACTIVATE; }
         let h = CreateWindowExW(ex, PCWSTR(cls.as_ptr()), PCWSTR(w(o.title).as_ptr()), style, CW_USEDEFAULT, CW_USEDEFAULT, 100, 100, None, None, Some(hi), None).expect("окно");
         let s = scale(h);
         let mut show = SW_SHOWDEFAULT;
@@ -250,7 +252,7 @@ extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         match m {
             WM_NCCALCSIZE if s.kind != Frame::Normal => return LRESULT(0),
             WM_NCHITTEST if s.kind != Frame::Normal => return LRESULT(HTCLIENT as isize),
-            WM_MOUSEACTIVATE if s.kind == Frame::Flyout => return LRESULT(MA_NOACTIVATE as isize),
+            WM_MOUSEACTIVATE if matches!(s.kind, Frame::Flyout | Frame::Bar) => return LRESULT(MA_NOACTIVATE as isize),
             WM_NCACTIVATE if s.kind != Frame::Normal => { return DefWindowProcW(h, m, WPARAM(1), LPARAM(-1)); }
             WM_SLIDE => { slide_step(h, &s); return LRESULT(0); }
             WM_NCCALCSIZE if wp.0 != 0 => {
@@ -306,7 +308,7 @@ extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                 send(h, Ev::Size(min));
                 if !min { paint(h); }
             }
-            WM_DPICHANGED if s.kind == Frame::Cover => return LRESULT(0),
+            WM_DPICHANGED if matches!(s.kind, Frame::Cover | Frame::Bar) => { redraw(); return LRESULT(0); }
             WM_DPICHANGED => {
                 let r = &*(lp.0 as *const RECT);
                 let _ = SetWindowPos(h, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);

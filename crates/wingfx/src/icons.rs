@@ -8,10 +8,12 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use wingfx::*;
+use crate::*;
 
 type Key = (String, u32);
-struct Px { w: u32, h: u32, b: Vec<u8> }
+/// Готовая картинка: BGRA, цвета умножены на прозрачность.
+#[derive(PartialEq)]
+pub struct Px { pub w: u32, pub h: u32, pub b: Vec<u8> }
 enum Slot { Wait, Raw(Px), Gpu(u32, ID2D1Bitmap, f32), None }
 type Queue = Arc<(Mutex<Vec<Key>>, Condvar)>;
 pub struct Icons { map: HashMap<Key, Slot>, q: Queue, rx: mpsc::Receiver<(Key, Option<Px>)>, warm: bool }
@@ -111,4 +113,65 @@ unsafe fn load(name: &str, px: u32) -> Option<Px> {
         }
     }
     Some(Px { w: bw as u32, h: bh as u32, b: v })
+}
+
+/// Значок окна или значок у часов: чужой HICON превращается в картинку сразу, пока он жив.
+pub fn of_hicon(i: HICON) -> Option<Px> {
+    unsafe {
+        let mut f = ICONINFO::default();
+        GetIconInfo(i, &mut f).ok()?;
+        let dc = CreateCompatibleDC(None);
+        let bits = |b: HBITMAP| -> Option<Px> {
+            if b.is_invalid() { return None; }
+            let mut m = BITMAP::default();
+            GetObjectW(b.into(), size_of::<BITMAP>() as i32, Some(&mut m as *mut _ as _));
+            let (w, h) = (m.bmWidth, m.bmHeight.abs());
+            if w <= 0 || h <= 0 || w > 1024 || h > 2048 { return None; }
+            let mut v = vec![0u8; (w * h * 4) as usize];
+            let mut bi = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: 40, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() };
+            (GetDIBits(dc, b, 0, h as u32, Some(v.as_mut_ptr() as _), &mut bi, DIB_RGB_COLORS) != 0).then_some(Px { w: w as u32, h: h as u32, b: v })
+        };
+        let (c, m) = (bits(f.hbmColor), bits(f.hbmMask));
+        let _ = DeleteDC(dc);
+        if !f.hbmColor.is_invalid() { let _ = DeleteObject(f.hbmColor.into()); }
+        if !f.hbmMask.is_invalid() { let _ = DeleteObject(f.hbmMask.into()); }
+        blend(c, m)
+    }
+}
+/// Складывает цвет и маску значка. Чёрно-белый значок хранит обе половины в одной маске.
+fn blend(c: Option<Px>, m: Option<Px>) -> Option<Px> {
+    let mut c = match (c, &m) {
+        (Some(c), _) => c,
+        (None, Some(m)) if m.h >= 2 => { let n = m.b.len() / 2; Px { w: m.w, h: m.h / 2, b: m.b[n..].iter().enumerate().map(|(i, &v)| if i % 4 == 3 { 0 } else { v }).collect() } }
+        _ => return None,
+    };
+    if c.b.chunks_exact(4).all(|p| p[3] == 0) {
+        for (i, p) in c.b.chunks_exact_mut(4).enumerate() { p[3] = if m.as_ref().and_then(|m| m.b.get(i * 4)).is_some_and(|&v| v != 0) { 0 } else { 255 }; }
+    }
+    for p in c.b.chunks_exact_mut(4) { let a = p[3] as u32; for x in 0..3 { p[x] = (p[x] as u32 * a / 255) as u8; } }
+    Some(c)
+}
+/// Картинка вместе с её копией в видеопамяти.
+pub struct Raster { pub px: Arc<Px>, gpu: Option<(u32, ID2D1Bitmap)> }
+impl Raster {
+    pub fn new(px: Arc<Px>) -> Raster { Raster { px, gpu: None } }
+    pub fn draw(&mut self, g: &Gfx, x: f32, y: f32, sz: f32) {
+        if self.gpu.as_ref().is_none_or(|b| b.0 != g.id) { self.gpu = g.bitmap(self.px.w, self.px.h, &self.px.b).map(|b| (g.id, b)); }
+        // Картинка точно в пикселях экрана, иначе мелкий значок размоется.
+        if let Some((_, b)) = &self.gpu { let k = |v: f32| g.snap(v); fit(g, b, r(k(x - sz / 2.0), k(y - sz / 2.0), k(sz), k(sz)), self.px.w as f32 / self.px.h as f32); }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn px(w: u32, h: u32, b: &[u8]) -> Option<Px> { Some(Px { w, h, b: b.to_vec() }) }
+    #[test] fn icon_masks() {
+        // прозрачность есть — маска не нужна
+        assert_eq!(blend(px(1, 1, &[200, 100, 0, 128]), None).unwrap().b, [100, 50, 0, 128]);
+        // прозрачности нет — берётся маска
+        assert_eq!(blend(px(2, 1, &[9, 9, 9, 0, 9, 9, 9, 0]), px(2, 1, &[0, 0, 0, 0, 255, 255, 255, 0])).unwrap().b, [9, 9, 9, 255, 0, 0, 0, 0]);
+        // чёрно-белый значок
+        assert_eq!(blend(None, px(1, 2, &[0, 0, 0, 0, 255, 255, 255, 0])).unwrap().b, [255, 255, 255, 255]);
+        assert!(blend(None, None).is_none());
+    }
 }

@@ -5,6 +5,7 @@ pub mod edit;
 pub mod fmenu;
 pub mod gfx;
 pub mod hotkey;
+pub mod icons;
 pub mod img;
 pub mod ink;
 pub mod menu;

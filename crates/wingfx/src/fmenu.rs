@@ -20,13 +20,14 @@ fn rh(i: &Mi) -> f32 { if i.text.is_empty() { 5.0 } else { 32.0 } }
 fn y_of(v: &[Mi], i: usize) -> f32 { 3.0 + v[..i].iter().map(rh).sum::<f32>() }
 fn at(v: &[Mi], y: f32) -> Option<usize> { (0..v.len()).find(|&i| { let a = y_of(v, i); y >= a && y < a + rh(&v[i]) }).filter(|&i| !v[i].text.is_empty()) }
 fn next(v: &[Mi], from: Option<usize>, d: i32) -> Option<usize> { let n = v.len() as i32; let mut i = from.map_or(if d > 0 { -1 } else { n }, |x| x as i32); for _ in 0..n { i = (i + d).rem_euclid(n); if v[i as usize].on && !v[i as usize].text.is_empty() { return Some(i as usize); } } None }
-fn size(v: &[Mi]) -> (f32, f32) {
+/// Размер меню в DIP.
+pub fn size(v: &[Mi]) -> (f32, f32) {
     let m = |s: &str, k: f32| s.chars().count() as f32 * k;
     let (mut a, mut b) = (0f32, 0f32);
     for i in v { let (t, k) = i.text.split_once('\t').unwrap_or((&i.text, "")); a = a.max(m(t, 7.6)); b = b.max(if !i.sub.is_empty() { 28.0 } else if k.is_empty() { 0.0 } else { m(k, 6.8) + 28.0 }); }
     ((pad(v) + a + b + 16.0).clamp(140.0, 460.0), 6.0 + v.iter().map(rh).sum::<f32>())
 }
-fn pad(v: &[Mi]) -> f32 { if v.iter().any(|i| i.check) { 38.0 } else { 15.0 } }
+fn pad(v: &[Mi]) -> f32 { if v.iter().any(|i| i.check || i.gl != 0) { 38.0 } else { 15.0 } }
 impl App for Fly {
     fn theme(&self) -> Theme { self.t }
     fn hit(&self, _: f32, _: f32, _: f32) -> Hit { Hit::Client }
@@ -40,7 +41,7 @@ impl App for Fly {
             if k.text.is_empty() { g.hline(0.0, a.y + 2.0, g.w, t.divider); continue; }
             let c = if k.on { t.text } else { t.text_dis };
             if (s.hot[self.l] == Some(i) || (self.l == 0 && s.open == Some(i))) && k.on { g.round(a.inset(4.0, 1.0), 4.0, t.hover); }
-            if k.radio && k.check { g.circle(21.0, a.y + 16.0, 2.6, c); } else if k.check { g.glyph(0xE73E, r(9.0, a.y, 24.0, 32.0), 12.0, c); }
+            if k.radio && k.check { g.circle(21.0, a.y + 16.0, 2.6, c); } else if k.check { g.glyph(0xE73E, r(9.0, a.y, 24.0, 32.0), 12.0, c); } else if k.gl != 0 { g.glyph(k.gl, r(8.0, a.y, 28.0, 32.0), 16.0, c); }
             let (x, key) = k.text.split_once('\t').unwrap_or((&k.text, ""));
             g.text(x, r(p, a.y, g.w - p - 10.0, 32.0), var(14.0), Al::L, c);
             if !key.is_empty() { g.text(key, r(0.0, a.y, g.w - 14.0, 32.0), var(12.0), Al::R, if k.on { t.text2 } else { c }); }
@@ -92,7 +93,7 @@ pub fn popup(v: Vec<Mi>, x: f32, y: f32, right: bool) -> win::Modal {
         let tm = SetTimer(None, 0, 100, None);
         let mut m = MSG::default();
         let open = |i: usize, sel: bool| {
-            let q = { let mut b = sh.borrow_mut(); b.open = Some(i); let n = b.v[0][i].sub.iter().map(|k| Mi { id: k.id, text: k.text.clone(), on: k.on, check: k.check, radio: k.radio, def: k.def, sub: vec![] }).collect(); b.v[1] = n; b.hot[1] = sel.then(|| next(&b.v[1], None, 1)).flatten(); y_of(&b.v[0], i) };
+            let q = { let mut b = sh.borrow_mut(); b.open = Some(i); let n = b.v[0][i].sub.iter().map(|k| Mi { id: k.id, text: k.text.clone(), on: k.on, check: k.check, radio: k.radio, def: k.def, gl: k.gl, sub: vec![] }).collect(); b.v[1] = n; b.hot[1] = sel.then(|| next(&b.v[1], None, 1)).flatten(); y_of(&b.v[0], i) };
             let mut rc = RECT::default();
             let _ = GetWindowRect(f[0], &mut rc);
             show(1, rc.right - 3, rc.top + ((q - 3.0) * s) as i32, rc.left + 3);
@@ -101,6 +102,14 @@ pub fn popup(v: Vec<Mi>, x: f32, y: f32, right: bool) -> win::Modal {
         while sh.borrow().done.is_none() && GetMessageW(&mut m, None, 0, 0).as_bool() {
             let ours = f.contains(&m.hwnd);
             if GetForegroundWindow() != front { break; }
+            // Меню окна без фокуса само следит за щелчком в чужом окне и за Esc.
+            if m.message == WM_TIMER && m.hwnd.is_invalid() {
+                let dn = |k: VIRTUAL_KEY| GetAsyncKeyState(k.0 as i32) < 0;
+                let mut c = POINT::default();
+                let _ = GetCursorPos(&mut c);
+                if (dn(VK_LBUTTON) || dn(VK_RBUTTON)) && GetWindowThreadProcessId(WindowFromPoint(c), None) != windows::Win32::System::Threading::GetCurrentThreadId() { break; }
+                if dn(VK_ESCAPE) && front != h { break; }
+            }
             match m.message {
                 WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_NCLBUTTONDOWN | WM_NCRBUTTONDOWN if !ours => break,
                 WM_MOUSEMOVE | WM_NCMOUSEMOVE | WM_LBUTTONUP | WM_RBUTTONUP | WM_CHAR | WM_KEYUP | WM_MOUSEWHEEL if !ours => continue,

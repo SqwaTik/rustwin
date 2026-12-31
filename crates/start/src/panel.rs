@@ -155,7 +155,9 @@ impl Panel {
         unsafe {
             let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
             let _ = GetMonitorInfoW(MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY), &mut mi);
-            let (tray, mut tr) = (FindWindowW(wl!("Shell_TrayWnd"), None).ok(), RECT::default());
+            // Панель задач на Rust стоит на месте обычной; выезжать надо из-под неё.
+            let bar = FindWindowW(wl!("RustWinBar"), None).ok().filter(|h| IsWindowVisible(*h).as_bool());
+            let (tray, mut tr) = (bar.or_else(|| FindWindowW(wl!("Shell_TrayWnd"), None).ok()), RECT::default());
             if let Some(t) = tray { let _ = GetWindowRect(t, &mut tr); }
             let s = scale(self.hwnd);
             let k = |v: f32| (v * s).round() as i32;
